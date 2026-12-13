@@ -15,6 +15,16 @@
 
 ---
 
+## 📸 Capturas
+
+| Vista general del editor | Línea de tiempo con clips |
+|:---:|:---:|
+| ![Vista general](capturas/captura1.png) | ![Línea de tiempo](capturas/captura2.png) |
+
+| Exportación MP4 con FFmpeg | Modos de movimiento y fragmento |
+|:---:|:---:|
+| ![Exportación MP4](capturas/captura3.png) | ![Modos de movimiento](capturas/captura4.png) |
+
 ## ✨ Características
 
 - **Biblioteca de medios**: vídeos (`.mp4 .mov .mkv .webm .avi .m4v .ogv .ts .mts`)
@@ -107,6 +117,7 @@ add_header Cross-Origin-Embedder-Policy "require-corp";
 │   └── context.js    # Menú contextual reutilizable
 ├── export.php        # Backend: upload / export / progress / cleanup
 ├── worker.js         # Worker opcional FFmpeg.wasm (futuras mejoras)
+├── capturas/         # Capturas de pantalla (documentación / README)
 ├── uploads/          # Medios subidos (generado, fuera de git)
 ├── outputs/          # MP4 exportados (generado, fuera de git)
 └── jobs/             # Trabajos/logs de exportación (generado, fuera de git)
@@ -132,9 +143,7 @@ de atribución conforme a la sección 7(b)** (ver [LICENSE](LICENSE)):
 - ✍️ **Atribución obligatoria**: toda copia, versión modificada o proyecto
   derivado debe conservar, en el código y en los avisos legales visibles
   (p. ej. el diálogo «About»), el texto:
-
   > **«Proyecto Original creado por Samuel A. Cegovia C.»**
-
 - 🤝 **Comparte tus mejoras**: la norma del proyecto es enviar los cambios
   al repositorio oficial (pull request) o al correo del autor. Consulta
   [CONTRIBUTING.md](CONTRIBUTING.md).
