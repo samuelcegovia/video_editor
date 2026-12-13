@@ -1,0 +1,25 @@
+# ============================================================
+# Editor de Video — archivos que NO se versionan
+# ============================================================
+
+# Medios subidos, exportaciones y trabajos (datos de usuario)
+uploads/*
+outputs/*
+jobs/*
+!uploads/.gitkeep
+!outputs/.gitkeep
+!jobs/.gitkeep
+
+# Logs y documentación interna (contienen rutas del servidor)
+error.txt
+*.log
+proyecto.txt
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~

@@ -1,0 +1,292 @@
+<!--
+// Editor de Video · Copyright (C) 2026 Samuel A. Cegovia C.
+// SPDX-License-Identifier: GPL-3.0-only
+// Licencia: GNU GPLv3 + término adicional de atribución §7(b) → ver LICENSE
+-->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Editor de Video</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="toolbar">
+<h1>🎬 Editor de Video</h1>
+<div class="toolbar-actions">
+<button class="btn btn-outline" id="newProjectBtn" type="button"
+title="Vaciar la biblioteca y la línea de tiempo (se puede deshacer)">📄 Nuevo proyecto</button>
+<button class="btn btn-warning" id="cleanupBtn" type="button"
+title="Vaciar por completo las carpetas uploads/, outputs/ y jobs/ del servidor (irreversible)">🧹 Limpiar archivos</button>
+<label class="btn btn-primary">
++ Añadir medios
+<input type="file" id="fileInput"
+accept="video/*,image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif"
+multiple hidden>
+</label>
+<button class="btn btn-success" id="exportBtn">⬇ Exportar MP4</button>
+</div>
+</header>
+<main class="editor">
+<aside class="sidebar">
+<div class="sidebar-header">
+<span>📚 Biblioteca</span>
+<span class="sidebar-count" id="libraryCount">0</span>
+</div>
+<div class="library" id="library">
+<div class="library-empty" id="libraryEmpty">
+Añade vídeos o imágenes con el botón superior.<br>
+Luego <b>arrástralos</b> a la línea de tiempo.
+</div>
+</div>
+<!-- NUEVO: el texto de ayuda se movió al modal "Tutorial".
+     Aquí quedan solo los botones Tutorial / About. -->
+<div class="sidebar-footer">
+<button class="btn btn-tutorial" id="tutorialBtn" type="button"
+title="Guía de uso y atajos de teclado">📖 Tutorial</button>
+<button class="btn btn-about" id="aboutBtn" type="button"
+title="Autor, año de desarrollo y licencia del proyecto">ℹ️ About</button>
+</div>
+</aside>
+<div class="main-col">
+<section class="preview">
+<video id="previewVideo" playsinline></video>
+<img id="previewImage" alt="" hidden>
+<div class="preview-empty" id="previewEmpty">Arrastra un vídeo o una imagen a la línea de tiempo</div>
+</section>
+<section class="controls">
+<button id="playBtn" class="btn-icon" title="Reproducir/Pausar (Espacio)">▶</button>
+<span class="time" id="timeLabel">00:00.0 / 00:00.0</span>
+<input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Posición de reproducción">
+<button id="stopBtn" class="btn-icon" title="Detener">■</button>
+<div class="zoom" role="group" aria-label="Zoom de la línea de tiempo">
+<span class="zoom-title">Zoom</span>
+<button id="zoomOutBtn" class="btn-zoom" type="button" title="Alejar (tecla −)">−</button>
+<input type="range" id="zoomSlider" min="0" max="1000" step="1" value="748"
+aria-label="Zoom de la línea de tiempo"
+title="Escala logarítmica: mucho recorrido para afinar. Ctrl + rueda sobre la timeline también hace zoom.">
+<button id="zoomInBtn" class="btn-zoom" type="button" title="Acercar (tecla +)">+</button>
+<span class="zoom-value" id="zoomValue" title="Píxeles por segundo">60</span>
+<button id="fitZoomBtn" class="btn-fit" type="button"
+title="Ajustar toda la línea de tiempo a la vista (tecla F)">⤢</button>
+</div>
+</section>
+<section class="trim-bar">
+<label class="trim-label">
+✂️ Fragmento:
+<select id="trimPreset">
+<option value="">— Sin selección (modo libre) —</option>
+<optgroup label="Segundos">
+<option value="5">5 s</option>
+<option value="10">10 s</option>
+<option value="15">15 s</option>
+<option value="20">20 s</option>
+<option value="25">25 s</option>
+<option value="30">30 s</option>
+<option value="35">35 s</option>
+<option value="40">40 s</option>
+<option value="45">45 s</option>
+<option value="50">50 s</option>
+<option value="55">55 s</option>
+<option value="60">1 min</option>
+<option value="65">1 min 5 s</option>
+<option value="70">1 min 10 s</option>
+<option value="75">1 min 15 s</option>
+<option value="80">1 min 20 s</option>
+<option value="85">1 min 25 s</option>
+<option value="90">1 min 30 s</option>
+<option value="95">1 min 35 s</option>
+<option value="100">1 min 40 s</option>
+<option value="105">1 min 45 s</option>
+<option value="110">1 min 50 s</option>
+<option value="115">1 min 55 s</option>
+<option value="120">2 min</option>
+</optgroup>
+<optgroup label="Minutos">
+<option value="300">5 min</option>
+<option value="600">10 min</option>
+</optgroup>
+</select>
+</label>
+<span class="trim-info" id="selectionInfo">Sin selección (modo libre)</span>
+<button id="splitBtn" class="btn btn-split" type="button"
+title="Dividir el clip en la posición del cursor rojo (tecla S)" disabled>✂️ Dividir</button>
+<!-- Modo de movimiento / reordenación de clips -->
+<div class="move-mode" id="moveModeGroup" role="group" aria-label="Modo de movimiento de clips">
+<button type="button" class="mode-btn active" data-mode="move" aria-pressed="true"
+title="Mover libremente (tecla 1): el clip puede cruzar otros clips. Si el hueco es menor que su duración, se hace sitio desplazando los siguientes. El hueco de origen se conserva.">🧲 Mover</button>
+<button type="button" class="mode-btn" data-mode="ripple" aria-pressed="false"
+title="Insertar con ripple (tecla 2): al soltar, el hueco de origen se cierra y se abre sitio en el destino. La duración total no cambia.">⏩ Insertar</button>
+<button type="button" class="mode-btn" data-mode="swap" aria-pressed="false"
+title="Intercambiar (tecla 3): suelta el clip sobre otro para intercambiar sus posiciones en la línea de tiempo.">🔁 Intercambiar</button>
+</div>
+<span class="trim-spacer"></span>
+<label class="snap-toggle"
+title="Imán: al arrastrar, si el hueco con el clip anterior es de 3 s o menos, el clip se pega a él (sin solaparse). Mantén Alt para ignorarlo puntualmente.">
+<input type="checkbox" id="snapToggle" checked>
+<span>🧲 Imán ≤ 3 s</span>
+</label>
+<button id="closeGapsBtn" class="btn btn-magnet" type="button"
+title="Cerrar TODOS los huecos de la línea de tiempo (sin importar su duración) moviendo los clips a la izquierda, y corregir solapes">🧲 Cerrar todos los huecos</button>
+</section>
+<section class="timeline-wrap">
+<div class="timeline" id="timeline" tabindex="0">
+<div class="ruler" id="ruler"></div>
+<div class="track" id="track"></div>
+<div class="selection-overlay" id="selectionOverlay" hidden>
+<div class="selection-label" id="selectionLabel"></div>
+</div>
+<div class="snap-guide" id="snapGuide" hidden></div>
+<!-- Guía de destino al arrastrar (dónde caerá el clip) -->
+<div class="drop-guide" id="dropGuide" hidden></div>
+<div class="playhead" id="playhead"></div>
+</div>
+</section>
+</div>
+</main>
+<!-- MODAL DE EXPORTACIÓN -->
+<div class="modal" id="exportModal">
+<div class="modal-content">
+<h2>Exportar MP4</h2>
+<label>Resolución
+<select id="optResolution">
+<option value="1920x1080">1920×1080 (1080p)</option>
+<option value="1280x720" selected>1280×720 (720p)</option>
+<option value="854x480">854×480 (480p)</option>
+<option value="2560x1440">2560×1440 (1440p)</option>
+<option value="3840x2160">3840×2160 (4K)</option>
+</select>
+</label>
+<label>Calidad de video
+<select id="optQuality">
+<option value="18">Alta (CRF 18)</option>
+<option value="23" selected>Media (CRF 23)</option>
+<option value="28">Baja (CRF 28)</option>
+</select>
+</label>
+<label>FPS
+<select id="optFps">
+<option value="24">24</option>
+<option value="30" selected>30</option>
+<option value="60">60</option>
+</select>
+</label>
+<label>Bitrate de audio
+<select id="optAudio">
+<option value="128k">128 kbps</option>
+<option value="192k" selected>192 kbps</option>
+<option value="256k">256 kbps</option>
+</select>
+</label>
+<div class="modal-actions">
+<button class="btn" id="cancelExport">Cancelar</button>
+<button class="btn btn-success" id="confirmExport">Exportar</button>
+</div>
+<div class="progress" id="exportProgress" hidden>
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+<p id="progressText">Preparando…</p>
+</div>
+</div>
+</div>
+<!-- MODAL DE LIMPIEZA DEL SERVIDOR -->
+<div class="modal" id="cleanupModal">
+<div class="modal-content">
+<h2>🧹 Limpiar archivos del servidor</h2>
+<p class="cleanup-text">Se vaciarán por completo las carpetas:</p>
+<ul class="cleanup-list">
+<li><code>uploads/</code> — vídeos, imágenes, proxies y miniaturas</li>
+<li><code>outputs/</code> — MP4 exportados</li>
+<li><code>jobs/</code> — logs y trabajos de exportación</li>
+</ul>
+<p class="cleanup-warning">⚠️ Acción irreversible: el proyecto actual (biblioteca y línea de tiempo) también se vaciará, porque sus archivos dejarán de existir en el servidor.</p>
+<div class="modal-actions">
+<button class="btn" id="cancelCleanup">Cancelar</button>
+<button class="btn btn-danger" id="confirmCleanup">🧹 Vaciar todo</button>
+</div>
+<p class="cleanup-result" id="cleanupResult" hidden></p>
+</div>
+</div>
+<!-- ================================================================
+     NUEVO: MODAL DE TUTORIAL
+     Contiene la guía que antes se mostraba fija en la barra lateral.
+     Se abre con #tutorialBtn y se cierra con el botón, Esc o clic fuera.
+     ================================================================ -->
+<div class="modal" id="tutorialModal" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+<div class="modal-content modal-info">
+<h2 id="tutorialTitle">📖 Tutorial · Guía rápida</h2>
+<div class="modal-body">
+<section class="tutorial-section">
+<h3>📚 Biblioteca → línea de tiempo</h3>
+<ul class="tutorial-list">
+<li><b>Arrastra → suelta</b> en la línea de tiempo (en cualquier posición).</li>
+<li><b>Clic rápido</b> = añadir al final · <b>Clic derecho</b> = menú.</li>
+<li><b>Imágenes</b>: 5 s por defecto (ajusta con los bordes).</li>
+<li><b>Clic en la regla</b> = mover el cursor rojo.</li>
+</ul>
+</section>
+<section class="tutorial-section">
+<h3>🎛 Modos de movimiento (teclas <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd>)</h3>
+<ul class="tutorial-list">
+<li>🧲 <b>Mover</b>: cruza clips libremente; si no cabe, hace sitio.</li>
+<li>⏩ <b>Insertar</b>: ripple — cierra el hueco de origen y abre sitio en el destino.</li>
+<li>🔁 <b>Intercambiar</b>: suelta sobre otro clip para cambiar sus posiciones.</li>
+</ul>
+</section>
+<section class="tutorial-section">
+<h3>⌨️ Atajos de teclado</h3>
+<ul class="tutorial-list">
+<li><kbd>S</kbd> dividir · <kbd>Supr</kbd> eliminar · <kbd>⇧Supr</kbd> eliminar y pegar</li>
+<li><kbd>Espacio</kbd> play/pausa · <kbd>Ctrl+Z</kbd> deshacer · <kbd>Esc</kbd> cancelar</li>
+<li><kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>F</kbd> encuadrar · <kbd>Ctrl+rueda</kbd> zoom</li>
+<li><kbd>Alt</kbd> al arrastrar = colocar sin imán.</li>
+</ul>
+</section>
+</div>
+<div class="modal-actions">
+<button class="btn btn-primary" id="closeTutorial" type="button">Entendido</button>
+</div>
+</div>
+</div>
+<!-- ================================================================
+     NUEVO: MODAL ABOUT (autor, año inicial, contacto y licencia)
+     ================================================================ -->
+<div class="modal" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+<div class="modal-content modal-info">
+<h2 id="aboutTitle">ℹ️ About · Acerca de</h2>
+<div class="modal-body">
+<div class="about-app">
+<div class="about-logo">🎬</div>
+<div>
+<div class="about-name">Editor de Video</div>
+<div class="about-meta">Desarrollado por <b>Samuel A. Cegovia C.</b></div>
+<div class="about-meta">Año de desarrollo inicial: <b>2026</b></div>
+<div class="about-meta">Contacto: <a href="mailto:samuel.cegovia@gmail.com">samuel.cegovia@gmail.com</a></div>
+</div>
+</div>
+<section class="about-license">
+<h3>📜 Licencia · GNU GPLv3 + atribución</h3>
+<p>Copyright © 2026 <b>Samuel A. Cegovia C.</b> · Contacto:
+<a href="mailto:samuel.cegovia@gmail.com">samuel.cegovia@gmail.com</a></p>
+<ol>
+<li><b>Software libre (GPLv3):</b> puedes descargar, usar, estudiar, modificar y redistribuir este código, incluso comercialmente.</li>
+<li><b>Copyleft:</b> si distribuyes una versión original o modificada, debe seguir bajo GPLv3 y con el código fuente disponible. No puede cerrarse en un producto propietario.</li>
+<li><b>Atribución obligatoria (GPLv3 §7(b)):</b> toda copia, versión modificada o proyecto derivado debe conservar, en el código y en los avisos legales visibles (como este diálogo), el texto:
+<span class="about-quote">«Proyecto Original creado por Samuel A. Cegovia C.»</span></li>
+<li><b>Comparte tus mejoras:</b> la norma del proyecto es enviar los cambios al repositorio oficial (pull request) o al correo del autor.</li>
+<li><b>Sin garantía:</b> el software se ofrece «tal cual», sin garantía de ningún tipo.</li>
+</ol>
+<p>Texto completo en el archivo <code>LICENSE</code> del repositorio:
+<a href="https://github.com/samuelcegovia/video_editor" target="_blank" rel="noopener">github.com/samuelcegovia/video_editor</a></p>
+</section>
+</div>
+<div class="modal-actions">
+<button class="btn btn-primary" id="closeAbout" type="button">Cerrar</button>
+</div>
+</div>
+</div>
+<!-- Etiqueta flotante que explica la acción mientras arrastras -->
+<div class="drag-hint" id="dragHint" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
